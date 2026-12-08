@@ -101,6 +101,22 @@ Predictions, caches, model weights, applications, Orthanc data, and logs are sto
 
 The runtime has three containers. SAM2, SAM3, local VLMs, and model providers are implementations or external dependencies, not separate Compose services. Showing them as independent services implies network, deployment, and scaling behavior that does not exist.
 
+## Next Dependency and GPU Validation Step
+
+The MONAI Label implementation and the Node.js dependencies have been upgraded. The source and dependency changes are now part of the next integration candidate, but the GPU-related behavior has not yet been verified on a machine with a CUDA-enabled NVIDIA GPU.
+
+Before this upgrade is considered complete, validate the full stack on supported GPU hardware:
+
+- Confirm the NVIDIA container runtime detects the expected GPU and the MONAI container receives the configured CUDA devices.
+- Confirm PyTorch and the upgraded MONAI Label environment recognize CUDA and select a compatible GPU device.
+- Build and start the complete Docker Compose stack from clean images.
+- Verify OHIF-to-MONAI inference through Nginx, including a representative request for each supported segmentation model.
+- Verify GPU model loading, memory allocation, repeated inference, session cleanup, and restart behavior.
+- Verify report generation for the local GPU-backed VLM path as well as any configured external providers.
+- Record the tested driver, CUDA, container runtime, GPU model, and dependency versions in the release notes.
+
+Until these checks pass, the upgrades should be treated as source-level and build-time complete, not as GPU-runtime verified.
+
 ## Proposed Refactor
 
 ```mermaid
