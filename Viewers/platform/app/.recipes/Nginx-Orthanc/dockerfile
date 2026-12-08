@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7-labs
 
 # Stage 1: Build the application
-FROM node:20.18.1-slim as builder
+FROM node:23.3.0-slim as builder
 
 RUN mkdir /usr/src/app
 WORKDIR /usr/src/app
@@ -89,8 +89,9 @@ ENV APP_CONFIG=config/docker-nginx-orthanc.js
 # NOT the repo root: webpack resolves its default cache dir from the NEAREST package.json to
 # the cwd, and lerna runs this build inside platform/app. Mounting the root path would mount
 # a directory webpack never writes, silently losing the speedup.
+# Run minification serially to limit memory use without disabling production optimization.
 RUN --mount=type=cache,target=/usr/src/app/platform/app/node_modules/.cache/webpack,sharing=locked \
-    yarn run build
+    TERSER_PARALLEL=false yarn run build
 
 # # Stage 2: Bundle the built application into a Docker container which runs NGINX using Alpine Linux
 FROM nginx:alpine

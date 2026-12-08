@@ -383,6 +383,12 @@ You can view other keyboard shortcuts and customize them in the **Settings** men
 ## ❓ FAQ
 
 <details>
+<summary><b>Viewer Docker build and Node 23</b></summary>
+
+The viewer pins Parcel's `node-addon-api` dependency to a Node 23-compatible version. Its Docker build runs production minification serially to reduce memory use; other builds retain parallel minification.
+</details>
+
+<details>
 <summary><b>Load library (libnvidia-ml.so) failed from NVIDIA Container Toolkit</b></summary>
 
 **Solution:** Reinstall Docker CE

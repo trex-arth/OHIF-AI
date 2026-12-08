@@ -222,7 +222,7 @@ module.exports = (env, argv, { SRC_DIR, ENTRY }) => {
   if (isProdBuild) {
     config.optimization.minimizer = [
       new TerserJSPlugin({
-        parallel: true,
+        parallel: process.env.TERSER_PARALLEL !== 'false',
         terserOptions: {},
       }),
     ];
