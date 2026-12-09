@@ -132,6 +132,7 @@ def binary_to_image(reference_image, label, dtype=np.uint8, file_ext=".nii.gz"):
 
 def nifti_to_dicom_seg(series_dir, label, final_result_json, file_ext="*", use_itk=True) -> str:
     start = time.time()
+    result_info = final_result_json or {}
     #reader.SetFileNames(dicom_filenames)
     reader = SimpleITK.ImageSeriesReader()
     dicom_filenames = reader.GetGDCMSeriesFileNames(series_dir)
@@ -170,21 +171,24 @@ def nifti_to_dicom_seg(series_dir, label, final_result_json, file_ext="*", use_i
         label_names = [f"sam_pred_{timestamp}"]
         image_series_desc = "sam_"+ image_series_desc
     segment_attributes = []
+    prompt_info = result_info.get("prompt_info")
 
     for i, idx in enumerate(unique_labels):
         #info = label_info[i] if label_info and i < len(label_info) else {}
         label_info = {}
-        name = label_names[idx-1]
-        description = label_info.get("description", json.dumps(final_result_json["prompt_info"]))
+        name = label_names[idx - 1] if idx <= len(label_names) else f"label_{idx}_{timestamp}"
+        description = label_info.get(
+            "description", json.dumps(prompt_info) if prompt_info is not None else name
+        )
         rgb = list(np.random.random(size=3) * 256)
         rgb = [int(x) for x in rgb]
 
         logger.info(f"{i} => {idx} => {name}")
 
         if "nninter_" in label:
-            elapsed = "nninter_"+str(final_result_json["nninter_elapsed"])
+            elapsed = "nninter_" + str(result_info.get("nninter_elapsed", ""))
         else:
-            elapsed = "sam_"+str(final_result_json["sam_elapsed"])
+            elapsed = "sam_" + str(result_info.get("sam_elapsed", ""))
         logger.info(f"{idx}_{name}_elapsed: {elapsed}")
         segment_attribute = label_info.get(
             "segmentAttribute",
@@ -228,8 +232,6 @@ def nifti_to_dicom_seg(series_dir, label, final_result_json, file_ext="*", use_i
         logger.error("Missing Attributes/Empty Label provided")
         return ""
 
-    use_itk=True
-    
     if use_itk:
         output_file = itk_image_to_dicom_seg(label, series_dir, template)
     else:
@@ -245,7 +247,7 @@ def nifti_to_dicom_seg(series_dir, label, final_result_json, file_ext="*", use_i
         mask = SimpleITK.ReadImage(label)
         mask = SimpleITK.Cast(mask, SimpleITK.sitkUInt16)
 
-        output_file = "/code/test.dcm"
+        output_file = tempfile.NamedTemporaryFile(suffix=".dcm").name
         dcm = writer.write(mask, image_datasets)
         dcm.save_as(output_file)
 

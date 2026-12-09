@@ -160,7 +160,7 @@ def _snapshot_download_cached(**kwargs):
     """
     local_dir = kwargs.get("local_dir")
     model_dir = os.path.join(local_dir, MODEL_NAME) if local_dir else None
-    if model_dir and _nninter_artifacts_present(model_dir):
+    if kwargs.get("repo_id") == REPO_ID and model_dir and _nninter_artifacts_present(model_dir):
         try:
             return snapshot_download(local_files_only=True, **kwargs)
         except Exception:
@@ -1554,6 +1554,9 @@ class BasicInferTask(InferTask):
         callback_run_post_transforms = callbacks.get(CallBackTypes.POST_TRANSFORMS)
         callback_writer = callbacks.get(CallBackTypes.WRITER)
 
+        if "nninter" not in data and "medsam2" not in data:
+            return self._call_standard(data, callbacks, begin)
+
         final_result_json = {}
         result_json = {}
         nnInter = data['nninter']
@@ -1675,7 +1678,11 @@ class BasicInferTask(InferTask):
                 # Key: md5(dicom_dir) — stable across container restarts for the same DICOM series.
                 _disk_cache_key = hashlib.md5(dicom_dir.encode()).hexdigest()
                 _disk_cache_path = os.path.join("/code/img_cache", f"{_disk_cache_key}.npy")
-                if os.path.exists(_disk_cache_path):
+                if (
+                    os.path.exists(_disk_cache_path)
+                    and (_is_nninter_interaction or nnInter == "init")
+                    and not data.get("texts")
+                ):
                     _t_disk = time.time()
                     # Eager read (single sequential read syscall, ~0.15s warm). Do
                     # NOT mmap this: _background_set_image's copy-guard
@@ -2892,6 +2899,47 @@ class BasicInferTask(InferTask):
             # result_json contains prompt information
 
             return pred, final_result_json
+
+    def _call_standard(
+        self,
+        data: Dict[str, Any],
+        callbacks: Dict[CallBackTypes, Any],
+        begin: float,
+    ) -> Tuple[str, Dict[str, Any]]:
+        pre_transforms = self.pre_transforms(data)
+        data = self.run_pre_transforms(data, pre_transforms)
+        callback = callbacks.get(CallBackTypes.PRE_TRANSFORMS)
+        if callback:
+            data = callback(data)
+
+        if self.type == InferType.DETECTION:
+            data = self.run_detector(data, device=str(data["device"]))
+        else:
+            data = self.run_inferer(data, device=str(data["device"]))
+        callback = callbacks.get(CallBackTypes.INFERER)
+        if callback:
+            data = callback(data)
+
+        for key in (self.input_key, self.output_label_key):
+            value = data.get(key)
+            if torch.is_tensor(value) and value.device.type == "cuda":
+                data[key] = value.detach().cpu()
+        torch.cuda.empty_cache()
+
+        invert_transforms = self.inverse_transforms(data)
+        data = self.run_invert_transforms(data, pre_transforms, invert_transforms)
+        callback = callbacks.get(CallBackTypes.INVERT_TRANSFORMS)
+        if callback:
+            data = callback(data)
+
+        data = self.run_post_transforms(data, self.post_transforms(data))
+        callback = callbacks.get(CallBackTypes.POST_TRANSFORMS)
+        if callback:
+            data = callback(data)
+
+        result = self.writer(data)
+        logger.info(f"latency: {time.time() - begin} (sec)")
+        return result
 
     def run_pre_transforms(self, data: Dict[str, Any], transforms):
         pre_cache: List[Any] = []

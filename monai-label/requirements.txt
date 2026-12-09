@@ -31,6 +31,7 @@ pynetdicom==2.0.2
 pynrrd==1.1.1
 girder-client==3.2.3
 ninja==1.11.1.1
+numpymaxflow==0.0.7
 einops==0.7.0
 pyyaml==6.0.1
 filelock==3.20.3

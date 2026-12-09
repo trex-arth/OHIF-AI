@@ -18,8 +18,8 @@ services:
       # Logs
       - ./Viewers/platform/app/.recipes/Nginx-Orthanc/logs/nginx:/var/logs/nginx
     ports:
-      - '1025:1025' # SSL
-      - '1026:1026' # Web
+      - '127.0.0.1:1025:1025' # SSL
+      - '127.0.0.1:1026:1026' # Web
     depends_on:
       #   - keycloak
       - orthanc
@@ -30,17 +30,18 @@ services:
   # https://github.com/mrts/docker-postgresql-multiple-databases
   orthanc:
     image: jodogne/orthanc-plugins
+    command: /etc/orthanc/orthanc.json
     hostname: orthanc
     container_name: PACS
     volumes:
       # Config
       - ./Viewers/platform/app/.recipes/Nginx-Orthanc/config/orthanc.json:/etc/orthanc/orthanc.json:ro
       # Persist data
-      - ./Viewers/platform/app/.recipes/Nginx-Orthanc/volumes/orthanc-db/:/var/lib/orthanc/db/
+      - orthanc-db:/var/lib/orthanc/db/
     restart: unless-stopped
     ports:
-      - '4242:4242' # Orthanc REST API
-      - '8042:8042' # Orthanc HTTP
+      - '127.0.0.1:4242:4242' # Orthanc REST API
+      - '127.0.0.1:8042:8042' # Orthanc HTTP
   
   monai_server:
     build:
@@ -69,6 +70,10 @@ services:
       - CUDA_VISIBLE_DEVICES=0,1
       - NVIDIA_VISIBLE_DEVICES=all  # This exposes all GPUs to the container
       - NVIDIA_DRIVER_CAPABILITIES=all
+      - LOAD_SAM2=${LOAD_SAM2:-lazy}
+      - LOAD_SAM3=${LOAD_SAM3:-lazy}
+      - LOAD_MEDSAM2=${LOAD_MEDSAM2:-lazy}
+      - LOAD_VOXTELL=${LOAD_VOXTELL:-lazy}
       # Hugging Face (Kimi / Qwen router, hub downloads); set in .env or host env
       - HF_TOKEN=${HF_TOKEN:-}
       # VLM API keys (basic_infer reads these env vars)
@@ -90,8 +95,11 @@ services:
               capabilities: [gpu]  # Request GPUs for this service
     shm_size: '10gb' #runtime: nvidia  # Use NVIDIA runtime
     ports:
-      - '8002:8002' 
+      - '127.0.0.1:8002:8002'
     depends_on:
       - ohif_viewer
       - orthanc
     restart: on-failure
+
+volumes:
+  orthanc-db:

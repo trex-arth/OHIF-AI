@@ -41,9 +41,9 @@ COPY ./monai-label/requirements.txt ./
 
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip setuptools wheel && \
-    pip install -e /install/. && \
-    pip install -e /install-3/. && \
-    pip install -r requirements.txt
+    pip install -r requirements.txt && \
+    pip install --no-build-isolation -e /install/. && \
+    pip install --no-build-isolation -e /install-3/.
 
 # ── Stage 2: app ─────────────────────────────────────────────────────────────
 # Rebuilds only when monai-label/* code changes.
