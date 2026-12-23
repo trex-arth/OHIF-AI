@@ -1,5 +1,6 @@
 import MeasurementService from './MeasurementService';
 import log from '../../log';
+import { visibility } from '@cornerstonejs/tools/annotation';
 
 jest.mock('../../log', () => ({
   info: jest.fn(),
@@ -249,6 +250,67 @@ describe('MeasurementService.js', () => {
   });
 
   describe('annotationToMeasurement()', () => {
+    it('maps annotations without metadata', () => {
+      measurementService.addMapping(
+        source,
+        annotationType,
+        matchingCriteria,
+        toSourceSchema,
+        toMeasurement
+      );
+
+      const uid = source.annotationToMeasurement(annotationType, { annotation: {} });
+
+      expect(measurementService.getMeasurement(uid)).toBeDefined();
+      expect(visibility.isAnnotationVisible).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])(
+      'hides newly loaded annotations when initially visible is %s',
+      isVisible => {
+        measurementService.addMapping(
+          source,
+          annotationType,
+          matchingCriteria,
+          toSourceSchema,
+          toMeasurement
+        );
+        visibility.isAnnotationVisible.mockReturnValue(isVisible);
+
+        const uid = source.annotationToMeasurement(annotationType, {
+          annotation: { annotationUID: 'annotation-1', metadata: { toolLoad: true } },
+        });
+
+        expect(measurementService.getMeasurement(uid).isVisible).toBe(false);
+        expect(visibility.isAnnotationVisible).toHaveBeenCalledWith('annotation-1');
+        if (isVisible) {
+          expect(visibility.setAnnotationVisibility).toHaveBeenCalledWith('annotation-1', false);
+        } else {
+          expect(visibility.setAnnotationVisibility).not.toHaveBeenCalled();
+        }
+      }
+    );
+
+    it('does not hide loaded annotations on update', () => {
+      measurementService.addMapping(
+        source,
+        annotationType,
+        matchingCriteria,
+        toSourceSchema,
+        toMeasurement
+      );
+
+      const uid = source.annotationToMeasurement(
+        annotationType,
+        { annotation: { annotationUID: 'annotation-1', metadata: { toolLoad: true } } },
+        true
+      );
+
+      expect(measurementService.getMeasurement(uid).isVisible).toBeUndefined();
+      expect(visibility.isAnnotationVisible).not.toHaveBeenCalled();
+      expect(visibility.setAnnotationVisibility).not.toHaveBeenCalled();
+    });
+
     it('adds new measurements', () => {
       measurementService.addMapping(
         source,

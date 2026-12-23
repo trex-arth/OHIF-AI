@@ -1,0 +1,50 @@
+name: Viewer CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: Viewers
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: yarn install --frozen-lockfile --ignore-engines --network-timeout 600000
+      - run: yarn test:unit:ci
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build production image
+        run: docker build -t ohif-viewer-ci Viewers
+
+      - name: Smoke test production image
+        run: |
+          set -eu
+          container=$(docker run -d -p 127.0.0.1::80 ohif-viewer-ci)
+          trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
+          port=$(docker port "$container" 80/tcp | cut -d: -f2)
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent "http://127.0.0.1:$port/" -o /tmp/viewer-index.html; then
+              break
+            fi
+            sleep 1
+          done
+          grep -qi '<!doctype html' /tmp/viewer-index.html
+          curl --fail --silent "http://127.0.0.1:$port/app-config.js" >/dev/null
+          docker exec "$container" nginx -t
