@@ -511,17 +511,17 @@ class MeasurementService extends PubSubService {
 
       measurement.source = source;
       // Make the measurement hidden when the annotation is initially loaded (created)
-      if (sourceAnnotationDetail.annotation.metadata.toolLoad === true && isUpdate === false) {
-      if (
-        csVisibility.isAnnotationVisible(sourceAnnotationDetail.annotation.annotationUID) === true
-      ) {
-        csVisibility.setAnnotationVisibility(
-          sourceAnnotationDetail.annotation.annotationUID,
-          false
-        );
+      if (sourceAnnotationDetail.annotation?.metadata?.toolLoad === true && isUpdate === false) {
+        if (
+          csVisibility.isAnnotationVisible(sourceAnnotationDetail.annotation.annotationUID) === true
+        ) {
+          csVisibility.setAnnotationVisibility(
+            sourceAnnotationDetail.annotation.annotationUID,
+            false
+          );
+        }
+        measurement.isVisible = false;
       }
-      measurement.isVisible = false;
-    }
     } catch (error) {
       // Todo: handle other
       this.unmappedMeasurements.set(sourceAnnotationDetail.uid, {
