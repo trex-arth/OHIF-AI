@@ -18,6 +18,14 @@ function timeout(delay) {
 const threshold = 2400;
 
 describe('Queue', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   // Todo: comment due to wrong implementation
   // it('should bind functions to the queue', async () => {
   //   const queue = new Queue(2);
@@ -38,14 +46,11 @@ describe('Queue', () => {
     const timer = queue.bind(mockedTimeout);
     const start = Date.now();
     const promise = timer(threshold).then(time => time - start);
-    try {
-      await timer(threshold);
-    } catch (e) {
-      expect(Date.now() - start < threshold).toBe(true);
-      expect(e.message).toBe('Queue limit reached');
-    }
+    await expect(timer(threshold)).rejects.toThrow('Queue limit reached');
+    await jest.advanceTimersByTimeAsync(threshold);
+
     const elapsed = await promise;
-    expect(elapsed >= threshold && elapsed < 2 * threshold).toBe(true);
+    expect(elapsed).toBe(threshold);
     expect(mockedTimeout).toBeCalledTimes(1);
   });
   it('should safely bind tasks to the queue', async () => {
@@ -56,14 +61,15 @@ describe('Queue', () => {
     const start = Date.now();
     const promise = timer(threshold).then(time => time - start);
     await timer(threshold);
-    expect(Date.now() - start < threshold).toBe(true);
+    await jest.advanceTimersByTimeAsync(threshold);
+
     expect(mockedErrorHandler).toBeCalledTimes(1);
     expect(mockedErrorHandler).nthCalledWith(
       1,
       expect.objectContaining({ message: 'Queue limit reached' })
     );
     const elapsed = await promise;
-    expect(elapsed >= threshold && elapsed < 2 * threshold).toBe(true);
+    expect(elapsed).toBe(threshold);
     expect(mockedTimeout).toBeCalledTimes(1);
   });
 });
